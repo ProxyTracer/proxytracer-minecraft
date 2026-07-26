@@ -43,6 +43,10 @@ public final class LoginDecision {
         return new LoginDecision(Outcome.ALLOW, ip, player, proxy, fromCache, reason, null, false);
     }
 
+    public static LoginDecision allowApiError(String ip, String player, String reason) {
+        return new LoginDecision(Outcome.ALLOW, ip, player, false, false, reason, null, true);
+    }
+
     public static LoginDecision deny(String ip, String player, String reason, String kickMessage, boolean proxy, boolean fromCache, boolean apiError) {
         return new LoginDecision(Outcome.DENY, ip, player, proxy, fromCache, reason, kickMessage, apiError);
     }

@@ -39,6 +39,13 @@ permissions:
   admin: "proxytracer.admin"
   notify: "proxytracer.notify"
 
+notifications:
+  # Enable colored in-game chat messages for online staff (proxytracer.notify) when detections or errors occur.
+  # Can also be toggled dynamically via /proxytracer notify <on|off|toggle>
+  in-game: false
+  # Explicit list of admin usernames to receive in-game notifications (useful if no proxy permission plugin is installed)
+  staff: []
+
 discord:
   enabled: false
   webhook-url: ""

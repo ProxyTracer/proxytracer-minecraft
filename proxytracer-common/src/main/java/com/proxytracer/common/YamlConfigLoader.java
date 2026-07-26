@@ -108,4 +108,124 @@ public final class YamlConfigLoader {
         }
         return key.substring(0, 8) + "…";
     }
+
+    @SuppressWarnings("unchecked")
+    public static void setNotifyInGame(Path configFile, boolean enabled) throws IOException {
+        if (configFile == null) {
+            throw new IOException("config path is null");
+        }
+        Path parent = configFile.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+
+        Map<String, Object> root = new LinkedHashMap<>(load(configFile, null));
+        Object notifObj = root.get("notifications");
+        Map<String, Object> notif;
+        if (notifObj instanceof Map) {
+            notif = new LinkedHashMap<>((Map<String, Object>) notifObj);
+        } else {
+            notif = new LinkedHashMap<>();
+        }
+        notif.put("in-game", enabled);
+        root.put("notifications", notif);
+
+        DumperOptions options = new DumperOptions();
+        options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
+        options.setPrettyFlow(true);
+        options.setIndent(2);
+        Yaml yaml = new Yaml(options);
+        try (Writer writer = new OutputStreamWriter(Files.newOutputStream(configFile), StandardCharsets.UTF_8)) {
+            yaml.dump(root, writer);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public static boolean addNotifyStaff(Path configFile, String username) throws IOException {
+        if (configFile == null) {
+            throw new IOException("config path is null");
+        }
+        if (username == null || username.trim().isEmpty()) {
+            return false;
+        }
+        String clean = username.trim();
+        Path parent = configFile.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+
+        Map<String, Object> root = new LinkedHashMap<>(load(configFile, null));
+        Object notifObj = root.get("notifications");
+        Map<String, Object> notif;
+        if (notifObj instanceof Map) {
+            notif = new LinkedHashMap<>((Map<String, Object>) notifObj);
+        } else {
+            notif = new LinkedHashMap<>();
+        }
+        Object staffObj = notif.get("staff");
+        java.util.List<String> staffList;
+        if (staffObj instanceof java.util.List) {
+            staffList = new java.util.ArrayList<>((java.util.List<String>) staffObj);
+        } else {
+            staffList = new java.util.ArrayList<>();
+        }
+
+        boolean exists = staffList.stream().anyMatch(s -> s.equalsIgnoreCase(clean));
+        if (exists) {
+            return false;
+        }
+        staffList.add(clean);
+        notif.put("staff", staffList);
+        root.put("notifications", notif);
+
+        writeYaml(configFile, root);
+        return true;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static boolean removeNotifyStaff(Path configFile, String username) throws IOException {
+        if (configFile == null) {
+            throw new IOException("config path is null");
+        }
+        if (username == null || username.trim().isEmpty()) {
+            return false;
+        }
+        String clean = username.trim();
+        Path parent = configFile.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+
+        Map<String, Object> root = new LinkedHashMap<>(load(configFile, null));
+        Object notifObj = root.get("notifications");
+        if (!(notifObj instanceof Map)) {
+            return false;
+        }
+        Map<String, Object> notif = new LinkedHashMap<>((Map<String, Object>) notifObj);
+        Object staffObj = notif.get("staff");
+        if (!(staffObj instanceof java.util.List)) {
+            return false;
+        }
+        java.util.List<String> staffList = new java.util.ArrayList<>((java.util.List<String>) staffObj);
+        boolean removed = staffList.removeIf(s -> s.equalsIgnoreCase(clean));
+        if (!removed) {
+            return false;
+        }
+        notif.put("staff", staffList);
+        root.put("notifications", notif);
+
+        writeYaml(configFile, root);
+        return true;
+    }
+
+    private static void writeYaml(Path configFile, Map<String, Object> root) throws IOException {
+        DumperOptions options = new DumperOptions();
+        options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
+        options.setPrettyFlow(true);
+        options.setIndent(2);
+        Yaml yaml = new Yaml(options);
+        try (Writer writer = new OutputStreamWriter(Files.newOutputStream(configFile), StandardCharsets.UTF_8)) {
+            yaml.dump(root, writer);
+        }
+    }
 }

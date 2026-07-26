@@ -83,6 +83,39 @@ public final class ProxyTracerBungeePlugin extends Plugin {
         reloadProxyTracerConfig();
     }
 
+    public void setNotifyInGame(boolean enabled) throws IOException {
+        Path configFile = getDataFolder().toPath().resolve("config.yml");
+        try (InputStream in = getResourceAsStream("config.yml")) {
+            YamlConfigLoader.copyDefaultIfMissing(configFile, in);
+        }
+        YamlConfigLoader.setNotifyInGame(configFile, enabled);
+        reloadProxyTracerConfig();
+    }
+
+    public boolean addNotifyStaff(String username) throws IOException {
+        Path configFile = getDataFolder().toPath().resolve("config.yml");
+        try (InputStream in = getResourceAsStream("config.yml")) {
+            YamlConfigLoader.copyDefaultIfMissing(configFile, in);
+        }
+        boolean added = YamlConfigLoader.addNotifyStaff(configFile, username);
+        if (added) {
+            reloadProxyTracerConfig();
+        }
+        return added;
+    }
+
+    public boolean removeNotifyStaff(String username) throws IOException {
+        Path configFile = getDataFolder().toPath().resolve("config.yml");
+        try (InputStream in = getResourceAsStream("config.yml")) {
+            YamlConfigLoader.copyDefaultIfMissing(configFile, in);
+        }
+        boolean removed = YamlConfigLoader.removeNotifyStaff(configFile, username);
+        if (removed) {
+            reloadProxyTracerConfig();
+        }
+        return removed;
+    }
+
     public ProxyTracerConfig getProxyTracerConfig() {
         return config;
     }

@@ -10,7 +10,9 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class ProxyTracerPlugin extends JavaPlugin {
@@ -115,6 +117,11 @@ public final class ProxyTracerPlugin extends JavaPlugin {
         permissions.put("notify", config.getString("permissions.notify", "proxytracer.notify"));
         root.put("permissions", permissions);
 
+        Map<String, Object> notifications = new LinkedHashMap<>();
+        notifications.put("in-game", config.getBoolean("notifications.in-game", config.getBoolean("notify-in-game", false)));
+        notifications.put("staff", config.getStringList("notifications.staff"));
+        root.put("notifications", notifications);
+
         Map<String, Object> discord = new LinkedHashMap<>();
         discord.put("enabled", config.getBoolean("discord.enabled", false));
         discord.put("webhook-url", config.getString("discord.webhook-url", ""));
@@ -129,6 +136,45 @@ public final class ProxyTracerPlugin extends JavaPlugin {
         root.put("debug", debug);
 
         return ProxyTracerConfig.fromMap(root, msg -> getLogger().warning(msg));
+    }
+
+    void setNotifyInGame(boolean enabled) {
+        getConfig().set("notifications.in-game", enabled);
+        saveConfig();
+        loadProxyTracerConfig();
+    }
+
+    boolean addNotifyStaff(String username) {
+        if (username == null || username.trim().isEmpty()) {
+            return false;
+        }
+        String clean = username.trim();
+        List<String> current = new ArrayList<>(getConfig().getStringList("notifications.staff"));
+        boolean exists = current.stream().anyMatch(s -> s.equalsIgnoreCase(clean));
+        if (exists) {
+            return false;
+        }
+        current.add(clean);
+        getConfig().set("notifications.staff", current);
+        saveConfig();
+        loadProxyTracerConfig();
+        return true;
+    }
+
+    boolean removeNotifyStaff(String username) {
+        if (username == null || username.trim().isEmpty()) {
+            return false;
+        }
+        String clean = username.trim();
+        List<String> current = new ArrayList<>(getConfig().getStringList("notifications.staff"));
+        boolean removed = current.removeIf(s -> s.equalsIgnoreCase(clean));
+        if (!removed) {
+            return false;
+        }
+        getConfig().set("notifications.staff", current);
+        saveConfig();
+        loadProxyTracerConfig();
+        return true;
     }
 
     ProxyTracerConfig getProxyTracerConfig() {

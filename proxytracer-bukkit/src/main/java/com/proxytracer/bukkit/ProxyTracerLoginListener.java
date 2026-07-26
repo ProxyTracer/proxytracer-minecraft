@@ -10,6 +10,9 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 
+import java.lang.reflect.Method;
+import java.util.function.Consumer;
+
 final class ProxyTracerLoginListener implements Listener {
     private final ProxyTracerPlugin plugin;
 
@@ -60,8 +63,14 @@ final class ProxyTracerLoginListener implements Listener {
                 break;
             case ALLOW:
             default:
-                if (decision.isProxy() && "proxy-log".equals(decision.getReason())) {
+                if (decision.isApiError()) {
+                    plugin.getDiscordNotifier().notifyError(playerName, ip, decision.getReason());
+                    notifyAdmins(ChatColor.RED + "[ProxyTracer] API Error / Quota Exceeded for "
+                            + playerName + " from " + ip + ".", config);
+                } else if (decision.isProxy() && "proxy-log".equals(decision.getReason())) {
                     plugin.getDiscordNotifier().notifyBlocked(playerName, ip, "log");
+                    notifyAdmins(ChatColor.AQUA + "[ProxyTracer] Logged: " + playerName
+                            + " joined from " + ip + " flagged as proxy/VPN.", config);
                 } else if (!decision.isProxy() && "clean".equals(decision.getReason())) {
                     plugin.getDiscordNotifier().notifyAllowed(playerName, ip);
                 }
@@ -70,12 +79,48 @@ final class ProxyTracerLoginListener implements Listener {
     }
 
     private void notifyAdmins(String message, ProxyTracerConfig config) {
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        if (!config.isNotifyInGame()) {
+            return;
+        }
+        Runnable task = () -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
-                if (player.hasPermission(config.getNotifyPermission())) {
+                if (isStaff(player, config)) {
                     player.sendMessage(message);
                 }
             }
-        });
+        };
+        if (!runFoliaGlobalTask(task)) {
+            Bukkit.getScheduler().runTask(plugin, task);
+        }
+    }
+
+    private boolean runFoliaGlobalTask(Runnable task) {
+        try {
+            Method getGlobalRegionScheduler = Bukkit.class.getMethod("getGlobalRegionScheduler");
+            Object globalScheduler = getGlobalRegionScheduler.invoke(null);
+            Method runMethod = globalScheduler.getClass().getMethod("run", org.bukkit.plugin.Plugin.class, Consumer.class);
+            Consumer<Object> consumer = t -> task.run();
+            runMethod.invoke(globalScheduler, plugin, consumer);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean isStaff(Player player, ProxyTracerConfig config) {
+        if (player.hasPermission(config.getNotifyPermission())
+                || player.hasPermission(config.getAdminPermission())
+                || player.isOp()) {
+            return true;
+        }
+        String name = player.getName();
+        if (name != null) {
+            for (String staff : config.getNotifyStaffNames()) {
+                if (name.equalsIgnoreCase(staff.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

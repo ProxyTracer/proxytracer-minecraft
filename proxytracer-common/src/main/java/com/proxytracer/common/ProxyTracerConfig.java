@@ -35,6 +35,8 @@ public final class ProxyTracerConfig {
     private final String bypassPermission;
     private final String adminPermission;
     private final String notifyPermission;
+    private final boolean notifyInGame;
+    private final List<String> notifyStaffNames;
     private final boolean discordEnabled;
     private final String discordWebhookUrl;
     private final boolean discordNotifyAllowed;
@@ -59,6 +61,8 @@ public final class ProxyTracerConfig {
         this.bypassPermission = b.bypassPermission;
         this.adminPermission = b.adminPermission;
         this.notifyPermission = b.notifyPermission;
+        this.notifyInGame = b.notifyInGame;
+        this.notifyStaffNames = Collections.unmodifiableList(new ArrayList<>(b.notifyStaffNames));
         this.discordEnabled = b.discordEnabled;
         this.discordWebhookUrl = b.discordWebhookUrl;
         this.discordNotifyAllowed = b.discordNotifyAllowed;
@@ -90,6 +94,8 @@ public final class ProxyTracerConfig {
         Map<String, Object> debug = map(root.get("debug"));
         Map<String, Object> whitelist = map(root.get("whitelist"));
 
+        Map<String, Object> notifications = map(root.get("notifications"));
+
         String apiKey = str(api.get("key"), "");
         if (isMissingApiKey(apiKey) && warn != null) {
             warn.accept("ProxyTracer API key is not configured. Set api.key in config.yml.");
@@ -99,6 +105,12 @@ public final class ProxyTracerConfig {
         if (discordEnabled && webhook.isEmpty() && warn != null) {
             warn.accept("Discord webhook is enabled but discord.webhook-url is empty.");
         }
+
+        boolean notifyInGame = bool(
+                notifications.containsKey("in-game") ? notifications.get("in-game") : root.get("notify-in-game"),
+                false
+        );
+        List<String> notifyStaffNames = stringList(notifications.get("staff"));
 
         return builder()
                 .apiBaseUrl(stripTrailingSlash(str(api.get("base-url"), "https://api.proxytracer.com/v1")))
@@ -114,6 +126,8 @@ public final class ProxyTracerConfig {
                 .bypassPermission(permission(str(permissions.get("bypass"), "proxytracer.bypass"), "proxytracer.bypass"))
                 .adminPermission(permission(str(permissions.get("admin"), "proxytracer.admin"), "proxytracer.admin"))
                 .notifyPermission(permission(str(permissions.get("notify"), "proxytracer.notify"), "proxytracer.notify"))
+                .notifyInGame(notifyInGame)
+                .notifyStaffNames(notifyStaffNames)
                 .discordEnabled(discordEnabled)
                 .discordWebhookUrl(webhook.trim())
                 .discordNotifyAllowed(bool(discord.get("notify-allowed"), false))
@@ -123,6 +137,35 @@ public final class ProxyTracerConfig {
                 .debugOverrideLoginIp(str(debug.get("override-login-ip"), "").trim())
                 .configWhitelistNames(stringList(whitelist.get("names")))
                 .configWhitelistIps(stringList(whitelist.get("ips")))
+                .build();
+    }
+
+    public ProxyTracerConfig withNotifyInGame(boolean enabled) {
+        return builder()
+                .apiBaseUrl(this.apiBaseUrl)
+                .apiKey(this.apiKey)
+                .timeoutMs(this.timeoutMs)
+                .onApiError(this.onApiError)
+                .mode(this.mode)
+                .kickMessageTemplate(this.kickMessageTemplate)
+                .messageUrl(this.messageUrl)
+                .cacheEnabled(this.cacheEnabled)
+                .cacheTtl(this.cacheTtl)
+                .cacheMaxEntries(this.cacheMaxEntries)
+                .bypassPermission(this.bypassPermission)
+                .adminPermission(this.adminPermission)
+                .notifyPermission(this.notifyPermission)
+                .notifyInGame(enabled)
+                .notifyStaffNames(this.notifyStaffNames)
+                .discordEnabled(this.discordEnabled)
+                .discordWebhookUrl(this.discordWebhookUrl)
+                .discordNotifyAllowed(this.discordNotifyAllowed)
+                .discordNotifyBlocked(this.discordNotifyBlocked)
+                .discordNotifyErrors(this.discordNotifyErrors)
+                .debugEnabled(this.debugEnabled)
+                .debugOverrideLoginIp(this.debugOverrideLoginIp)
+                .configWhitelistNames(this.configWhitelistNames)
+                .configWhitelistIps(this.configWhitelistIps)
                 .build();
     }
 
@@ -188,6 +231,14 @@ public final class ProxyTracerConfig {
 
     public String getNotifyPermission() {
         return notifyPermission;
+    }
+
+    public boolean isNotifyInGame() {
+        return notifyInGame;
+    }
+
+    public List<String> getNotifyStaffNames() {
+        return notifyStaffNames;
     }
 
     public boolean isDiscordEnabled() {
@@ -327,6 +378,8 @@ public final class ProxyTracerConfig {
         private String bypassPermission = "proxytracer.bypass";
         private String adminPermission = "proxytracer.admin";
         private String notifyPermission = "proxytracer.notify";
+        private boolean notifyInGame;
+        private List<String> notifyStaffNames = new ArrayList<>();
         private boolean discordEnabled;
         private String discordWebhookUrl = "";
         private boolean discordNotifyAllowed;
@@ -399,6 +452,16 @@ public final class ProxyTracerConfig {
 
         public Builder notifyPermission(String v) {
             this.notifyPermission = v;
+            return this;
+        }
+
+        public Builder notifyInGame(boolean v) {
+            this.notifyInGame = v;
+            return this;
+        }
+
+        public Builder notifyStaffNames(List<String> v) {
+            this.notifyStaffNames = v == null ? new ArrayList<>() : new ArrayList<>(v);
             return this;
         }
 

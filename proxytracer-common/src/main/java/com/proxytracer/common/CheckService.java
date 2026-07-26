@@ -131,8 +131,14 @@ public final class CheckService {
             ProxyTracerApiException exception
     ) {
         ActionMode action = config.getOnApiError();
-        warnLog.accept("API error for " + playerName + " from " + ip + ": " + exception.getMessage()
-                + " (on-error=" + action.name().toLowerCase() + ")");
+        if (exception.isQuotaExceeded()) {
+            warnLog.accept("[ProxyTracer] CRITICAL: API Quota Exceeded! API key has no remaining checks. "
+                    + "Connections handled via on-api-error setting (" + action.name().toLowerCase() + "). "
+                    + "Upgrade your plan at https://proxytracer.com to restore active protection.");
+        } else {
+            warnLog.accept("API error for " + playerName + " from " + ip + ": " + exception.getMessage()
+                    + " (on-error=" + action.name().toLowerCase() + ")");
+        }
 
         if (action == ActionMode.BLOCK) {
             String kick = config.formatKickMessage(ip, playerName);
@@ -141,7 +147,7 @@ public final class CheckService {
         if (action == ActionMode.WARN) {
             return LoginDecision.warn(ip, playerName, "api-error", false, false, true);
         }
-        return LoginDecision.allow(ip, playerName, "api-error-allow", false, false);
+        return LoginDecision.allowApiError(ip, playerName, "api-error-allow");
     }
 
     private static final class CheckLookup {

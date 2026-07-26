@@ -26,7 +26,7 @@ import java.util.Map;
 @Plugin(
         id = "proxytracer",
         name = "ProxyTracer",
-        version = "1.3.0",
+        version = "1.4.0",
         description = "ProxyTracer proxy/VPN protection for Velocity",
         authors = {"ProxyTracer"},
         url = "https://proxytracer.com"
@@ -113,6 +113,39 @@ public final class ProxyTracerVelocityPlugin {
         }
         YamlConfigLoader.setApiKey(configFile, apiKey);
         reloadConfig();
+    }
+
+    public void setNotifyInGame(boolean enabled) throws IOException {
+        Path configFile = dataDirectory.resolve("config.yml");
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream("config.yml")) {
+            YamlConfigLoader.copyDefaultIfMissing(configFile, in);
+        }
+        YamlConfigLoader.setNotifyInGame(configFile, enabled);
+        reloadConfig();
+    }
+
+    public boolean addNotifyStaff(String username) throws IOException {
+        Path configFile = dataDirectory.resolve("config.yml");
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream("config.yml")) {
+            YamlConfigLoader.copyDefaultIfMissing(configFile, in);
+        }
+        boolean added = YamlConfigLoader.addNotifyStaff(configFile, username);
+        if (added) {
+            reloadConfig();
+        }
+        return added;
+    }
+
+    public boolean removeNotifyStaff(String username) throws IOException {
+        Path configFile = dataDirectory.resolve("config.yml");
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream("config.yml")) {
+            YamlConfigLoader.copyDefaultIfMissing(configFile, in);
+        }
+        boolean removed = YamlConfigLoader.removeNotifyStaff(configFile, username);
+        if (removed) {
+            reloadConfig();
+        }
+        return removed;
     }
 
     public Path getDataDirectory() {

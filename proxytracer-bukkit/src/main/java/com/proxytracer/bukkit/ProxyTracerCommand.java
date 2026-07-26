@@ -19,10 +19,11 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 
 final class ProxyTracerCommand implements CommandExecutor, TabCompleter {
-    private static final List<String> ROOT = Arrays.asList("reload", "set", "setkey", "check", "cache", "status", "whitelist");
+    private static final List<String> ROOT = Arrays.asList("reload", "set", "setkey", "check", "cache", "status", "whitelist", "notify");
     private static final List<String> CACHE = Collections.singletonList("clear");
     private static final List<String> WL_TYPES = Arrays.asList("name", "ip");
     private static final List<String> WL_ACTIONS = Arrays.asList("add", "remove", "list");
+    private static final List<String> NOTIFY_OPTIONS = Arrays.asList("on", "off", "toggle");
 
     private final ProxyTracerPlugin plugin;
 
@@ -61,10 +62,98 @@ final class ProxyTracerCommand implements CommandExecutor, TabCompleter {
                 return true;
             case "whitelist":
                 return handleWhitelist(sender, args);
+            case "notify":
+                return handleNotify(sender, args);
             default:
                 sendUsage(sender);
                 return true;
         }
+    }
+
+    private boolean handleNotify(CommandSender sender, String[] args) {
+        ProxyTracerConfig config = plugin.getProxyTracerConfig();
+        if (args.length >= 2) {
+            String sub = args[1].toLowerCase(Locale.ROOT);
+            if ("add".equals(sub) || "remove".equals(sub) || "list".equals(sub)) {
+                return handleNotifyStaff(sender, sub, args, 2);
+            }
+            if ("staff".equals(sub)) {
+                if (args.length < 3) {
+                    sendNotifyUsage(sender);
+                    return true;
+                }
+                String action = args[2].toLowerCase(Locale.ROOT);
+                return handleNotifyStaff(sender, action, args, 3);
+            }
+            if ("on".equals(sub) || "true".equals(sub) || "enable".equals(sub)) {
+                return setNotifyState(sender, true);
+            }
+            if ("off".equals(sub) || "false".equals(sub) || "disable".equals(sub)) {
+                return setNotifyState(sender, false);
+            }
+            if ("toggle".equals(sub)) {
+                return setNotifyState(sender, !config.isNotifyInGame());
+            }
+        } else {
+            return setNotifyState(sender, !config.isNotifyInGame());
+        }
+        sendNotifyUsage(sender);
+        return true;
+    }
+
+    private boolean setNotifyState(CommandSender sender, boolean newState) {
+        plugin.setNotifyInGame(newState);
+        sender.sendMessage(newState
+                ? ChatColor.GREEN + "ProxyTracer in-game admin notifications are now ENABLED."
+                : ChatColor.YELLOW + "ProxyTracer in-game admin notifications are now DISABLED.");
+        return true;
+    }
+
+    private boolean handleNotifyStaff(CommandSender sender, String action, String[] args, int targetArgIndex) {
+        if ("list".equals(action)) {
+            List<String> staff = plugin.getProxyTracerConfig().getNotifyStaffNames();
+            if (staff.isEmpty()) {
+                sender.sendMessage(ChatColor.YELLOW + "ProxyTracer Notify Staff list is empty.");
+            } else {
+                sender.sendMessage(ChatColor.GREEN + "ProxyTracer Notify Staff (" + staff.size() + "): " + String.join(", ", staff));
+            }
+            return true;
+        }
+
+        if (args.length <= targetArgIndex) {
+            sender.sendMessage(ChatColor.RED + "Usage: /proxytracer notify [staff] <add|remove|list> [player]");
+            return true;
+        }
+
+        String target = args[targetArgIndex].trim();
+        try {
+            if ("add".equals(action)) {
+                boolean added = plugin.addNotifyStaff(target);
+                if (added) {
+                    sender.sendMessage(ChatColor.GREEN + "Added '" + target + "' to notify staff list in config.yml.");
+                } else {
+                    sender.sendMessage(ChatColor.YELLOW + "'" + target + "' is already in notify staff list.");
+                }
+            } else if ("remove".equals(action)) {
+                boolean removed = plugin.removeNotifyStaff(target);
+                if (removed) {
+                    sender.sendMessage(ChatColor.GREEN + "Removed '" + target + "' from notify staff list in config.yml.");
+                } else {
+                    sender.sendMessage(ChatColor.YELLOW + "'" + target + "' was not found in notify staff list.");
+                }
+            } else {
+                sendNotifyUsage(sender);
+            }
+        } catch (Exception e) {
+            sender.sendMessage(ChatColor.RED + "Failed to update staff list: " + e.getMessage());
+        }
+        return true;
+    }
+
+    private void sendNotifyUsage(CommandSender sender) {
+        sender.sendMessage(ChatColor.RED + "Usage: /proxytracer notify <on|off|toggle|add|remove|list|staff>");
+        sender.sendMessage(ChatColor.GRAY + "  Toggle notifications: /proxytracer notify <on|off|toggle>");
+        sender.sendMessage(ChatColor.GRAY + "  Manage staff list: /proxytracer notify [staff] <add|remove|list> [player]");
     }
 
     private boolean handleSetKey(CommandSender sender, String[] args) {
@@ -102,7 +191,7 @@ final class ProxyTracerCommand implements CommandExecutor, TabCompleter {
 
         String ip = WhitelistStore.normalizeIp(args[1].trim());
         sender.sendMessage(ChatColor.GRAY + "Checking " + ip + "...");
-        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
             ProxyTracerConfig config = plugin.getProxyTracerConfig();
             try {
                 CheckResult result = plugin.getCheckService().checkIpOnly(ip, config);
@@ -239,6 +328,8 @@ final class ProxyTracerCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatColor.GRAY + "API key: " + (config.hasApiKey() ? "configured" : "missing"));
         sender.sendMessage(ChatColor.GRAY + "Mode: " + config.getMode().name().toLowerCase(Locale.ROOT));
         sender.sendMessage(ChatColor.GRAY + "On API error: " + config.getOnApiError().name().toLowerCase(Locale.ROOT));
+        sender.sendMessage(ChatColor.GRAY + "In-game notifications: " + (config.isNotifyInGame() ? "enabled" : "disabled"));
+        sender.sendMessage(ChatColor.GRAY + "Notify Staff names: " + config.getNotifyStaffNames().size());
         sender.sendMessage(ChatColor.GRAY + "Cache: " + (config.isCacheEnabled() ? "enabled" : "disabled")
                 + " (" + plugin.getCache().size() + " entries)");
         sender.sendMessage(ChatColor.GRAY + "Whitelist names: " + plugin.getWhitelist().nameCount()
@@ -248,8 +339,9 @@ final class ProxyTracerCommand implements CommandExecutor, TabCompleter {
     }
 
     private void sendUsage(CommandSender sender) {
-        sender.sendMessage(ChatColor.YELLOW + "Usage: /proxytracer <reload|set|check|cache|status|whitelist>");
+        sender.sendMessage(ChatColor.YELLOW + "Usage: /proxytracer <reload|set|check|cache|status|whitelist|notify>");
         sender.sendMessage(ChatColor.GRAY + "set: /proxytracer set <api_key>");
+        sender.sendMessage(ChatColor.GRAY + "notify: /proxytracer notify <on|off|toggle|add|remove|list|staff>");
         sender.sendMessage(ChatColor.GRAY + "whitelist: /proxytracer whitelist <name|ip> <add|remove|list> [value]");
     }
 
@@ -261,6 +353,18 @@ final class ProxyTracerCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 1) {
             return filter(ROOT, args[0]);
+        }
+        if (args.length == 2 && "notify".equalsIgnoreCase(args[0])) {
+            return filter(Arrays.asList("on", "off", "toggle", "add", "remove", "list", "staff"), args[1]);
+        }
+        if (args.length == 3 && "notify".equalsIgnoreCase(args[0]) && "staff".equalsIgnoreCase(args[1])) {
+            return filter(Arrays.asList("add", "remove", "list"), args[2]);
+        }
+        if (args.length == 3 && "notify".equalsIgnoreCase(args[0]) && "remove".equalsIgnoreCase(args[1])) {
+            return filter(plugin.getProxyTracerConfig().getNotifyStaffNames(), args[2]);
+        }
+        if (args.length == 4 && "notify".equalsIgnoreCase(args[0]) && "staff".equalsIgnoreCase(args[1]) && "remove".equalsIgnoreCase(args[2])) {
+            return filter(plugin.getProxyTracerConfig().getNotifyStaffNames(), args[3]);
         }
         if (args.length == 2 && "cache".equalsIgnoreCase(args[0])) {
             return filter(CACHE, args[1]);

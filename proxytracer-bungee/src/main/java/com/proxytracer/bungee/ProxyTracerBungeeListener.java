@@ -101,8 +101,14 @@ public final class ProxyTracerBungeeListener implements Listener {
                 break;
             case ALLOW:
             default:
-                if (decision.isProxy() && "proxy-log".equals(decision.getReason())) {
+                if (decision.isApiError()) {
+                    plugin.getDiscordNotifier().notifyError(playerName, ip, decision.getReason());
+                    notifyStaff(ChatColor.RED + "[ProxyTracer] API Error / Quota Exceeded for "
+                            + playerName + " from " + ip + ".", config);
+                } else if (decision.isProxy() && "proxy-log".equals(decision.getReason())) {
                     plugin.getDiscordNotifier().notifyBlocked(playerName, ip, "log");
+                    notifyStaff(ChatColor.AQUA + "[ProxyTracer] Logged: " + playerName
+                            + " joined from " + ip + " flagged as proxy/VPN.", config);
                 } else if (!decision.isProxy() && "clean".equals(decision.getReason())) {
                     plugin.getDiscordNotifier().notifyAllowed(playerName, ip);
                 }
@@ -125,10 +131,32 @@ public final class ProxyTracerBungeeListener implements Listener {
     }
 
     private void notifyStaff(String message, ProxyTracerConfig config) {
+        if (!config.isNotifyInGame()) {
+            return;
+        }
         for (ProxiedPlayer player : plugin.getProxy().getPlayers()) {
-            if (player.hasPermission(config.getNotifyPermission())) {
+            if (isStaff(player, config)) {
                 player.sendMessage(TextComponent.fromLegacyText(message));
             }
         }
+    }
+
+    private boolean isStaff(ProxiedPlayer player, ProxyTracerConfig config) {
+        if (player.hasPermission(config.getNotifyPermission())
+                || player.hasPermission(config.getAdminPermission())
+                || player.hasPermission("proxytracer.*")
+                || player.hasPermission("*")
+                || player.hasPermission("bungeecord.command.list")) {
+            return true;
+        }
+        String name = player.getName();
+        if (name != null) {
+            for (String staff : config.getNotifyStaffNames()) {
+                if (name.equalsIgnoreCase(staff.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

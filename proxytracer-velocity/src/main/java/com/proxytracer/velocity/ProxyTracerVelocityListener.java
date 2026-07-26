@@ -57,8 +57,14 @@ final class ProxyTracerVelocityListener {
                     break;
                 case ALLOW:
                 default:
-                    if (decision.isProxy() && "proxy-log".equals(decision.getReason())) {
+                    if (decision.isApiError()) {
+                        plugin.getDiscordNotifier().notifyError(playerName, ip, decision.getReason());
+                        notifyStaff("&c[ProxyTracer] API Error / Quota Exceeded for "
+                                + playerName + " from " + ip + ".", config);
+                    } else if (decision.isProxy() && "proxy-log".equals(decision.getReason())) {
                         plugin.getDiscordNotifier().notifyBlocked(playerName, ip, "log");
+                        notifyStaff("&b[ProxyTracer] Logged: " + playerName
+                                + " joined from " + ip + " flagged as proxy/VPN.", config);
                     } else if (!decision.isProxy() && "clean".equals(decision.getReason())) {
                         plugin.getDiscordNotifier().notifyAllowed(playerName, ip);
                     }
@@ -79,12 +85,40 @@ final class ProxyTracerVelocityListener {
     }
 
     private void notifyStaff(String legacyMessage, ProxyTracerConfig config) {
+        if (!config.isNotifyInGame()) {
+            return;
+        }
         var component = LEGACY.deserialize(legacyMessage);
+        int count = 0;
         for (Player player : plugin.getServer().getAllPlayers()) {
-            if (player.hasPermission(config.getNotifyPermission())) {
+            if (isStaff(player, config)) {
                 player.sendMessage(component);
+                count++;
             }
         }
+        if (config.isDebugEnabled()) {
+            plugin.getLogger().info("[ProxyTracer Debug] Broadcasted notify message to {} online staff member(s).", count);
+        }
+    }
+
+    private boolean isStaff(Player player, ProxyTracerConfig config) {
+        if (player.hasPermission(config.getNotifyPermission())
+                || player.hasPermission(config.getAdminPermission())
+                || player.hasPermission("proxytracer.*")
+                || player.hasPermission("*")
+                || player.hasPermission("velocity.command.server")
+                || player.hasPermission("velocity.command.glist")) {
+            return true;
+        }
+        String username = player.getUsername();
+        if (username != null) {
+            for (String staff : config.getNotifyStaffNames()) {
+                if (username.equalsIgnoreCase(staff.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static net.kyori.adventure.text.Component sectionOrLegacy(String message) {

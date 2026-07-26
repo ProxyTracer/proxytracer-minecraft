@@ -48,11 +48,33 @@ public final class ApiClient {
         }
 
         int status = response.statusCode();
+        String body = response.body() == null ? "" : response.body();
+
         if (status < 200 || status >= 300) {
-            throw new ProxyTracerApiException("API returned HTTP " + status);
+            String errorMsg = parseErrorMessage(body, status);
+            throw new ProxyTracerApiException(errorMsg, status, body);
         }
 
-        return parseResponse(response.body(), ip);
+        return parseResponse(body, ip);
+    }
+
+    private String parseErrorMessage(String body, int status) {
+        if (body != null && !body.isEmpty()) {
+            Matcher matcher = Pattern.compile("\"(?:error|message|detail)\"\\s*:\\s*\"([^\"]*)\"", Pattern.CASE_INSENSITIVE).matcher(body);
+            if (matcher.find()) {
+                return "API returned HTTP " + status + ": " + matcher.group(1);
+            }
+        }
+        if (status == 429) {
+            return "API returned HTTP 429: Too Many Requests / Quota Exceeded";
+        }
+        if (status == 402) {
+            return "API returned HTTP 402: Payment Required / Quota Exceeded";
+        }
+        if (status == 401 || status == 403) {
+            return "API returned HTTP " + status + ": Invalid or unauthorized API key";
+        }
+        return "API returned HTTP " + status;
     }
 
     private CheckResult parseResponse(String body, String fallbackIp) throws ProxyTracerApiException {
